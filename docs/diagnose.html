@@ -313,9 +313,15 @@
       <aside style="background:#103f36;color:#fff;border-radius:12px;padding:22px;margin:18px 0">
       <strong>Try this on your next task</strong>
       <p>Pick one repeated instruction. Give your agent a way to check it, then count your reminders again. Want to try Crewent in your workflow?</p>
-      <a style="color:#bff8d9;font-weight:bold" href="https://crewent.app/request-access" rel="noreferrer">Request access to Crewent →</a>
-      <p style="font-size:14px">Access is by invitation. Your instructions and results stay here.</p>
-    </aside><section id="rc-exercise" aria-labelledby="rc-exercise-heading">
+      <a style="color:#bff8d9;font-weight:bold" id="crewent-entry" href="https://crewent.app/request-access" rel="noreferrer">Continue to Crewent →</a>
+      <p style="font-size:14px">Only the article date is included in this link. Your instructions and results stay here.</p>
+    </aside>
+    <script>
+      const edition = location.hash.slice(1);
+      if (/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(edition)) {
+        document.getElementById("crewent-entry").search = "?note=" + edition;
+      }
+    </script><section id="rc-exercise" aria-labelledby="rc-exercise-heading">
         <h2 id="rc-exercise-heading">Try a scratch project</h2>
         <p>Use this area to practice before pasting real notes.</p>
         <ol>
