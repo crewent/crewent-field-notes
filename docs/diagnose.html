@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Repeat Check · Crewent</title>
+  <!--
+    Documented DOM IDs:
+    rc-app          — root application wrapper
+    rc-input        — instruction lines textarea
+    rc-load-sample  — load synthetic sample lines
+    rc-analyze      — run repeat analysis
+    rc-reset        — clear input and results
+    rc-copy-report  — copy aggregate-only report (no instruction text)
+    rc-status       — live status / feedback for assistive tech
+    rc-results      — results region
+    rc-label-method — exact-match estimate label
+    rc-stat-groups       — distinct repeated groups count
+    rc-stat-total        — total repeats beyond first
+    rc-stat-instructions — non-empty instructions analyzed count
+    rc-aggregate-report  — visible selectable aggregate when copy is blocked
+    rc-group-list   — numbered repeated groups list
+    rc-exercise     — scratch-project exercise prompts
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none';">
+  <style>
+    :root {
+      --ivory: #f7f2e8;
+      --ivory-deep: #ebe4d6;
+      --ink: #1c2b2a;
+      --teal: #1a6b6b;
+      --teal-soft: #2d8a88;
+      --teal-muted: #5aa8a6;
+      --accent: #c45c3e;
+      --radius: 10px;
+      --font-serif: Georgia, "Times New Roman", serif;
+      --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html { font-size: 100%; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: linear-gradient(165deg, var(--ivory) 0%, var(--ivory-deep) 100%);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      line-height: 1.55;
+    }
+
+    #rc-app {
+      max-width: 42rem;
+      margin: 0 auto;
+      padding: clamp(1.25rem, 4vw, 2.5rem);
+    }
+
+    header {
+      border-bottom: 2px solid var(--teal);
+      padding-bottom: 1rem;
+      margin-bottom: 1.75rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-weight: 600;
+      font-size: clamp(1.75rem, 5vw, 2.25rem);
+      color: var(--teal);
+      margin: 0 0 0.35rem;
+      letter-spacing: -0.02em;
+    }
+
+    .lede {
+      margin: 0;
+      font-size: 1rem;
+      max-width: 38ch;
+    }
+
+    .privacy {
+      margin-top: 0.75rem;
+      font-size: 0.875rem;
+      color: var(--teal-soft);
+    }
+
+    label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+    }
+
+  #rc-input {
+      width: 100%;
+      min-height: 11rem;
+      padding: 0.85rem 1rem;
+      border: 1px solid var(--teal-muted);
+      border-radius: var(--radius);
+      background: #fffef9;
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 1rem;
+      resize: vertical;
+    }
+
+    #rc-input:focus {
+      outline: 3px solid var(--teal-muted);
+      outline-offset: 2px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      margin: 1rem 0 1.5rem;
+    }
+
+    button {
+      font-family: var(--font-sans);
+      font-size: 0.9375rem;
+      font-weight: 600;
+      padding: 0.55rem 1rem;
+      border-radius: var(--radius);
+      border: 2px solid var(--teal);
+      background: var(--teal);
+      color: #f7f2e8;
+      cursor: pointer;
+    }
+
+    button:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    button.secondary {
+      background: transparent;
+      color: var(--teal);
+    }
+
+    button:hover {
+      background: var(--teal-soft);
+      border-color: var(--teal-soft);
+    }
+
+    button.secondary:hover {
+      background: rgba(26, 107, 107, 0.08);
+    }
+
+    #rc-results {
+      background: #fffef9;
+      border: 1px solid var(--ivory-deep);
+      border-left: 4px solid var(--teal);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.35rem;
+      margin-bottom: 2rem;
+    }
+
+    #rc-results[hidden] { display: none; }
+
+    #rc-label-method {
+      font-family: var(--font-serif);
+      font-size: 0.8125rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--teal-soft);
+      margin: 0 0 1rem;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .stat {
+      padding: 0.75rem;
+      background: var(--ivory);
+      border-radius: var(--radius);
+    }
+
+    .stat dt {
+      font-size: 0.8125rem;
+      color: var(--teal-soft);
+      margin-bottom: 0.25rem;
+    }
+
+    .stat dd {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 1.75rem;
+      font-weight: 600;
+      color: var(--teal);
+    }
+
+    #rc-group-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    #rc-group-list li {
+      padding: 0.65rem 0;
+      border-bottom: 1px solid var(--ivory-deep);
+    }
+
+    #rc-group-list li:last-child { border-bottom: none; }
+
+    .group-title {
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .group-meta {
+      font-size: 0.875rem;
+      color: var(--teal-soft);
+    }
+
+    .empty-note {
+      font-style: italic;
+      color: var(--teal-soft);
+    }
+
+    #rc-status {
+      min-height: 1.25rem;
+      margin-top: 0.75rem;
+      font-size: 0.875rem;
+    }
+
+    #rc-aggregate-report {
+      display: block;
+      width: 100%;
+      margin-top: 1rem;
+      padding: 0.75rem 1rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.8125rem;
+      line-height: 1.45;
+      color: var(--ink);
+      background: var(--ivory);
+      border: 1px dashed var(--teal-muted);
+      border-radius: var(--radius);
+      white-space: pre-wrap;
+      user-select: text;
+    }
+
+    #rc-aggregate-report[hidden] { display: none; }
+
+    #rc-exercise {
+      border-top: 1px dashed var(--teal-muted);
+      padding-top: 1.5rem;
+    }
+
+    #rc-exercise h2 {
+      font-family: var(--font-serif);
+      font-size: 1.25rem;
+      color: var(--teal);
+      margin: 0 0 0.75rem;
+    }
+
+    #rc-exercise ol {
+      margin: 0;
+      padding-left: 1.25rem;
+    }
+
+    #rc-exercise li {
+      margin-bottom: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+  <div id="rc-app">
+    <nav style="margin-bottom:2rem"><a href="index.html" style="color:#076858;font-weight:700">Crewent / Field Notes</a></nav><header>
+      <h1>Repeat Check</h1>
+      <p class="lede">Paste developer instructions, one per line. Find how often the same instruction repeats after normalizing case, spacing, and edge punctuation.</p>
+      <p class="privacy">Your text stays in this tab. Use the sample or paste non-sensitive instructions only.</p>
+    </header>
+
+    <main>
+      <label for="rc-input">Instructions (one per line)</label>
+      <textarea id="rc-input" rows="6" placeholder="Run the tests before you finish.&#10;Use the project environment.&#10;Run the tests before you finish." spellcheck="false" autocomplete="off" maxlength="20000" aria-describedby="rc-label-method"></textarea>
+
+      <div class="toolbar" role="group" aria-label="Actions">
+        <button type="button" id="rc-load-sample" class="secondary">Load sample</button>
+        <button type="button" id="rc-analyze">Analyze repeats</button>
+        <button type="button" id="rc-reset" class="secondary">Reset</button>
+        <button type="button" id="rc-copy-report" class="secondary">Copy counts and share link</button>
+      </div>
+
+      <p id="rc-status" role="status" aria-live="polite"></p>
+
+      <section id="rc-results" aria-labelledby="rc-results-heading" hidden>
+        <h2 id="rc-results-heading" class="visually-hidden">Analysis results</h2>
+        <p id="rc-label-method">Exact-match estimate (after normalization)</p>
+        <dl class="stats">
+          <div class="stat">
+            <dt>Distinct repeated groups</dt>
+            <dd id="rc-stat-groups">0</dd>
+          </div>
+          <div class="stat">
+            <dt>Total repeats beyond first</dt>
+            <dd id="rc-stat-total">0</dd>
+          </div>
+          <div class="stat">
+            <dt>Instructions analyzed</dt>
+            <dd id="rc-stat-instructions">0</dd>
+          </div>
+        </dl>
+        <label for="rc-aggregate-report" class="visually-hidden">Aggregate report text</label>
+        <pre id="rc-aggregate-report" tabindex="0" hidden aria-label="Aggregate report for manual copy"></pre>
+        <h3 class="group-heading">Repeated groups (numbered)</h3>
+        <ul id="rc-group-list"></ul>
+      </section>
+
+      <aside style="background:#103f36;color:#fff;border-radius:12px;padding:22px;margin:18px 0">
+      <strong>Try this on your next task</strong>
+      <p>Pick one repeated instruction. Give your agent a way to check it, then count your reminders again. Want to try Crewent in your workflow?</p>
+      <a style="color:#bff8d9;font-weight:bold" href="https://crewent.app/request-access" rel="noreferrer">Request access to Crewent →</a>
+      <p style="font-size:14px">Access is by invitation. Your instructions and results stay here.</p>
+    </aside><section id="rc-exercise" aria-labelledby="rc-exercise-heading">
+        <h2 id="rc-exercise-heading">Try a scratch project</h2>
+        <p>Use this area to practice before pasting real notes.</p>
+        <ol>
+          <li>Create a folder with two empty text files for tasks.</li>
+          <li>Write three lines in the first file. Duplicate one line in the second.</li>
+          <li>Paste both files’ lines here and confirm the duplicate group count.</li>
+          <li>Change only letter case on a repeated line and run analyze again.</li>
+          <li>Copy the aggregate report and verify it contains counts and the public link.</li>
+        </ol>
+      </section>
+    </main>
+  </div>
+
+  <style>
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  </style>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var PUNCT = {};
+      "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~".split("").forEach(function (ch) {
+        PUNCT[ch] = true;
+      });
+
+      function normalizeInstruction(line) {
+        var parts = line.trim().split(/\s+/).filter(Boolean);
+        var collapsed = parts.join(" ").toLowerCase();
+        while (collapsed.length && PUNCT[collapsed.charAt(0)]) {
+          collapsed = collapsed.slice(1);
+        }
+        while (collapsed.length && PUNCT[collapsed.charAt(collapsed.length - 1)]) {
+          collapsed = collapsed.slice(0, -1);
+        }
+        return collapsed;
+      }
+
+      function analyzeRepeats(lines) {
+        var buckets = Object.create(null);
+        var order = [];
+        for (var i = 0; i < lines.length; i++) {
+          var key = normalizeInstruction(lines[i]);
+          if (!key) continue;
+          if (!buckets[key]) {
+            buckets[key] = [];
+            order.push(key);
+          }
+          buckets[key].push(i + 1);
+        }
+
+        var instructionsAnalyzed = 0;
+        for (var j = 0; j < lines.length; j++) {
+          if (normalizeInstruction(lines[j])) {
+            instructionsAnalyzed += 1;
+          }
+        }
+
+        var groups = [];
+        var totalBeyond = 0;
+        order.sort(function (a, b) {
+          var diff = buckets[b].length - buckets[a].length;
+          return diff !== 0 ? diff : (a < b ? -1 : a > b ? 1 : 0);
+        });
+
+        order.forEach(function (key) {
+          var nums = buckets[key];
+          if (nums.length < 2) return;
+          var beyond = nums.length - 1;
+          totalBeyond += beyond;
+          groups.push({
+            normalized: key,
+            count: nums.length,
+            repeatBeyondFirst: beyond,
+            lineNumbers: nums
+          });
+        });
+
+        return {
+          distinctRepeatedGroups: groups.length,
+          totalRepeatsBeyondFirst: totalBeyond,
+          instructionsAnalyzed: instructionsAnalyzed,
+          groups: groups
+        };
+      }
+
+      function buildAggregateReport(result) {
+        return [
+          "Repeat Check — aggregate report",
+          "Method: exact-match estimate after normalization",
+          "Instructions analyzed: " + result.instructionsAnalyzed,
+          "Distinct repeated groups: " + result.distinctRepeatedGroups,
+          "Total repeats beyond first: " + result.totalRepeatsBeyondFirst
+        ].join("\n");
+      }
+
+      var inputEl = document.getElementById("rc-input");
+      var resultsEl = document.getElementById("rc-results");
+      var statGroups = document.getElementById("rc-stat-groups");
+      var statTotal = document.getElementById("rc-stat-total");
+      var statInstructions = document.getElementById("rc-stat-instructions");
+      var aggregateEl = document.getElementById("rc-aggregate-report");
+      var groupList = document.getElementById("rc-group-list");
+      var statusEl = document.getElementById("rc-status");
+
+      function setStatus(msg) {
+        statusEl.textContent = msg;
+      }
+
+      function invalidateStaleResults() {
+        resultsEl.hidden = true;
+        aggregateEl.hidden = true;
+        aggregateEl.textContent = "";
+        statGroups.textContent = "0";
+        statTotal.textContent = "0";
+        statInstructions.textContent = "0";
+        while (groupList.firstChild) {
+          groupList.removeChild(groupList.firstChild);
+        }
+      }
+
+      function showAggregateReport(reportText) {
+        aggregateEl.textContent = reportText;
+        aggregateEl.hidden = false;
+      }
+
+      function renderResults(result) {
+        statGroups.textContent = String(result.distinctRepeatedGroups);
+        statTotal.textContent = String(result.totalRepeatsBeyondFirst);
+        statInstructions.textContent = String(result.instructionsAnalyzed);
+        while (groupList.firstChild) {
+          groupList.removeChild(groupList.firstChild);
+        }
+        if (result.groups.length === 0) {
+          var li = document.createElement("li");
+          li.className = "empty-note";
+          li.textContent = "No repeated instructions detected after normalization.";
+          groupList.appendChild(li);
+        } else {
+          result.groups.forEach(function (g, idx) {
+            var item = document.createElement("li");
+            var title = document.createElement("p");
+            title.className = "group-title";
+            title.textContent = "Group " + (idx + 1) + " — " + g.count + " occurrences";
+            var meta = document.createElement("p");
+            meta.className = "group-meta";
+            meta.textContent =
+              g.repeatBeyondFirst + " repeats beyond first · lines " + g.lineNumbers.join(", ");
+            item.appendChild(title);
+            item.appendChild(meta);
+            groupList.appendChild(item);
+          });
+        }
+        resultsEl.hidden = false;
+        showAggregateReport(buildAggregateReport(result));
+      }
+
+      inputEl.addEventListener("input", function () {
+        invalidateStaleResults();
+      });
+
+      document.getElementById("rc-analyze").addEventListener("click", function () {
+        var text = inputEl.value;
+        var lines = text.split(/\r?\n/);
+        var result = analyzeRepeats(lines);
+        renderResults(result);
+        setStatus(
+          "Analysis complete. " + result.instructionsAnalyzed + " instruction(s) analyzed; " +
+          result.distinctRepeatedGroups + " repeated group(s); " +
+          result.totalRepeatsBeyondFirst + " total repeats beyond first."
+        );
+      });
+
+      document.getElementById("rc-load-sample").addEventListener("click", function () {
+        inputEl.value = [
+          "Add unit tests for the parser",
+          "add unit tests for the parser.",
+          "Refactor handler module",
+          "ADD UNIT TESTS FOR THE PARSER",
+          "Refactor handler module",
+          "Document public API",
+          "Document public API!!!"
+        ].join("\n");
+        invalidateStaleResults();
+        setStatus("Synthetic sample loaded. Run analyze when ready.");
+      });
+
+      document.getElementById("rc-reset").addEventListener("click", function () {
+        inputEl.value = "";
+        invalidateStaleResults();
+        setStatus("Cleared input and results.");
+      });
+
+      document.getElementById("rc-copy-report").addEventListener("click", function () {
+        var lines = inputEl.value.split(/\r?\n/);
+        var reportText = buildAggregateReport(analyzeRepeats(lines)) + "\nTry Repeat Check · https://crewent.github.io/crewent-field-notes/diagnose.html?via=referral";
+        renderResults(analyzeRepeats(lines)); showAggregateReport(reportText);
+        if (!navigator.clipboard || !navigator.clipboard.writeText) {
+          setStatus(
+            "Copy unavailable. Select the aggregate report below. It contains counts and a link."
+          );
+          return;
+        }
+        navigator.clipboard.writeText(reportText).then(
+          function () {
+            setStatus(
+              "Copied counts and a link. Your instructions stay private."
+            );
+          },
+          function () {
+            setStatus(
+              "Copy failed. Select the aggregate report below. It contains counts and a link."
+            );
+          }
+        );
+      });
+    })();
+  </script>
+</body>
+</html>
